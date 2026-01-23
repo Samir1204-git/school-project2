@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}Add Member{% endblock %}
+
+{% block content %}
+<h2>Add New Member</h2>
+
+<form method="post">
+  {% csrf_token %}
+
+  <p>
+    Name:<br>
+    <input type="text" name="name" required>
+  </p>
+
+  <p>
+    Phone:<br>
+    <input type="text" name="phone" required>
+  </p>
+
+  <p>
+    Flat:<br>
+    <select name="flat" required>
+      {% for flat in flats %}
+        <option value="{{ flat.id }}">
+          {{ flat.number }} - Block {{ flat.block }}
+        </option>
+      {% endfor %}
+    </select>
+  </p>
+
+  <button type="submit">Save Member</button>
+</form>
+
+{% endblock %}

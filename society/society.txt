@@ -1,0 +1,669 @@
+school folder ke andar society folder ke andr ki file __init__.py ka code (default_app_config = 'society.apps.SocietyConfig' )
+
+school folder ke andar society folder ke andr ki file admin.py ka code (from django.contrib import admin
+from .models import (
+    User,
+    Society,
+    Block,
+    Flat,
+    Member,
+    Contact
+)
+
+admin.site.register(User)
+admin.site.register(Society)
+admin.site.register(Block)
+admin.site.register(Flat)
+admin.site.register(Member)
+admin.site.register(Contact) )
+
+school folder ke andar society folder ke andr ki file api_views.py ka code (from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework import status
+
+from .models import Member
+from .serializers import MemberSerializer
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def members_api(request):
+
+    # 🔹 GET → list members
+    if request.method == "GET":
+        members = Member.objects.all()
+        serializer = MemberSerializer(members, many=True)
+        return Response(serializer.data)
+
+    # 🔹 POST → create member
+    if request.method == "POST":
+        serializer = MemberSerializer(data=request.data)
+
+        if serializer.is_valid():
+            serializer.save()
+            return Response(
+                {"message": "Member created successfully"},
+                status=status.HTTP_201_CREATED
+            )
+
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST) )
+
+school folder ke andar society folder ke andr ki file apps.py ka code (from django.apps import AppConfig
+
+class SocietyConfig(AppConfig):
+    default_auto_field = 'django.db.models.BigAutoField'
+    name = 'society'
+
+    def ready(self):
+        import society.signals )
+
+school folder ke andar society folder ke andr ki file context_processors.py ka code (def user_profile(request):
+    if request.user.is_authenticated:
+        return {
+            'profile': getattr(request.user, 'profile', None)
+        }
+    return {} )
+
+school folder ke andar society folder ke andr ki file decorators.py ka code (from django.shortcuts import redirect
+from django.contrib import messages
+from functools import wraps
+
+
+def admin_required(view_func):
+    @wraps(view_func)
+    def wrapper(request, *args, **kwargs):
+        user = request.user
+
+        if not user.is_authenticated:
+            return redirect("login")
+
+        if user.role == "ADMIN":
+            return view_func(request, *args, **kwargs)
+
+        messages.error(request, "Admin access required ❌")
+        return redirect("dashboard")
+
+    return wrapper
+
+
+def treasurer_or_admin_required(view_func):
+    @wraps(view_func)
+    def wrapper(request, *args, **kwargs):
+        user = request.user
+
+        if not user.is_authenticated:
+            return redirect("login")
+
+        if user.role in ["ADMIN", "TREASURER"]:
+            return view_func(request, *args, **kwargs)
+
+        messages.error(request, "You don’t have permission ❌")
+        return redirect("dashboard")
+
+    return wrapper )
+
+school folder ke andar society folder ke andr ki file form.py ka code (from django import forms
+from .models import Member
+
+class MemberForm(forms.ModelForm):
+    class Meta:
+        model = Member
+        fields = ['name', 'flat', 'phone'] )
+
+school folder ke andar society folder ke andr ki file forms.py ka code (from django import forms
+from .models import Member, Contact
+
+class MemberForm(forms.ModelForm):
+    class Meta:
+        model = Member
+        fields = "__all__"
+
+class ContactForm(forms.ModelForm):
+    class Meta:
+        model = Contact
+        fields = "__all__"
+
+from django.contrib.auth.models import User
+from django.contrib.auth.forms import UserCreationForm
+
+class RegisterForm(UserCreationForm):
+    class Meta:
+        model = User
+        fields = ['username', 'password1', 'password2'] )
+
+school folder ke andar society folder ke andr ki file models.py ka code (from django.db import models
+from django.contrib.auth.models import AbstractUser
+from django.conf import settings
+
+# ==================================================
+# CUSTOM USER (ROLE BASED)
+# ==================================================
+class User(AbstractUser):
+    ROLE_CHOICES = (
+        ("ADMIN", "Admin"),
+        ("TREASURER", "Treasurer"),
+        ("RESIDENT", "Resident"),
+        ("GUARD", "Guard"),
+    )
+
+    role = models.CharField(
+        max_length=20,
+        choices=ROLE_CHOICES,
+        default="RESIDENT"
+    )
+
+    def __str__(self):
+        return f"{self.username} ({self.role})"
+
+
+# ==================================================
+# SOCIETY
+# ==================================================
+class Society(models.Model):
+    name = models.CharField(max_length=200)
+    address = models.TextField()
+    city = models.CharField(max_length=100)
+    state = models.CharField(max_length=100)
+    pincode = models.CharField(max_length=10)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name_plural = "Societies"
+
+    def __str__(self):
+        return self.name
+
+
+# ==================================================
+# BLOCK
+# ==================================================
+class Block(models.Model):
+    society = models.ForeignKey(
+        Society,
+        on_delete=models.CASCADE,
+        related_name="blocks"
+    )
+    name = models.CharField(max_length=50)
+    total_floors = models.PositiveIntegerField()
+
+    class Meta:
+        unique_together = ("society", "name")
+
+    def __str__(self):
+        return f"{self.society.name} - Block {self.name}"
+
+
+# ==================================================
+# FLAT
+# ==================================================
+class Flat(models.Model):
+    block = models.ForeignKey(
+        Block,
+        on_delete=models.CASCADE,
+        related_name="flats"
+    )
+    flat_number = models.CharField(max_length=10)
+    floor = models.PositiveIntegerField()
+
+    FLAT_TYPE_CHOICES = (
+        ("1BHK", "1 BHK"),
+        ("2BHK", "2 BHK"),
+        ("3BHK", "3 BHK"),
+    )
+
+    flat_type = models.CharField(
+        max_length=10,
+        choices=FLAT_TYPE_CHOICES
+    )
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="owned_flats"
+    )
+
+    class Meta:
+        unique_together = ("block", "flat_number")
+
+    def __str__(self):
+        return f"{self.block} - Flat {self.flat_number}"
+
+
+# ==================================================
+# MEMBER
+# ==================================================
+class Member(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="members",
+        null=True,
+        blank=True
+    )
+    name = models.CharField(max_length=100)
+    phone = models.CharField(max_length=15)
+    flat = models.ForeignKey(
+        Flat,
+        on_delete=models.CASCADE,
+        related_name="members"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+    def __str__(self):
+        return f"{self.name} ({self.flat})"
+
+
+# ==================================================
+# CONTACT
+# ==================================================
+class Contact(models.Model):
+    society = models.ForeignKey(
+        Society,
+        on_delete=models.CASCADE,
+        related_name="contacts",
+        null=True,
+        blank=True
+    )
+    name = models.CharField(max_length=100)
+    email = models.EmailField()
+    message = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.name} - {self.email}" )
+
+school folder ke andar society folder ke andr ki file permissions.py ka code (from rest_framework.permissions import BasePermission, SAFE_METHODS
+
+
+class IsAdminTreasurerOrReadOnly(BasePermission):
+    """
+    ADMIN      -> Full access
+    TREASURER  -> Create / Update
+    OTHERS     -> Read only
+    """
+
+    def has_permission(self, request, view):
+        user = request.user
+
+        if not user or not user.is_authenticated:
+            return False
+
+        # Admin full access
+        if user.role == "ADMIN":
+            return True
+
+        # Read-only for everyone
+        if request.method in SAFE_METHODS:
+            return True
+
+        # Treasurer create/update
+        if user.role == "TREASURER":
+            return request.method in ["POST", "PUT", "PATCH"]
+
+        return False )
+
+school folder ke andar society folder ke andr ki file serializers.py ka code (from rest_framework import serializers
+from .models import Member, Flat
+
+
+# ==================================================
+# FLAT SERIALIZER (READ ONLY)
+# ==================================================
+class FlatSerializer(serializers.ModelSerializer):
+    block_name = serializers.CharField(
+        source="block.name",
+        read_only=True
+    )
+
+    owner_username = serializers.CharField(
+        source="owner.username",
+        read_only=True
+    )
+
+    class Meta:
+        model = Flat
+        fields = [
+            "id",
+            "flat_number",
+            "floor",
+            "flat_type",
+            "block_name",
+            "owner_username",
+        ]
+
+
+# ==================================================
+# MEMBER SERIALIZER
+# ==================================================
+class MemberSerializer(serializers.ModelSerializer):
+    # 🔹 READ
+    flat = FlatSerializer(read_only=True)
+
+    # 🔹 WRITE
+    flat_id = serializers.PrimaryKeyRelatedField(
+        queryset=Flat.objects.all(),
+        source="flat",
+        write_only=True
+    )
+
+    class Meta:
+        model = Member
+        fields = [
+            "id",
+            "name",
+            "phone",
+            "flat",
+            "flat_id",
+        ]
+
+    # ===============================
+    # VALIDATION
+    # ===============================
+    def validate_phone(self, value):
+        if not value.isdigit():
+            raise serializers.ValidationError(
+                "Phone number must contain digits only"
+            )
+
+        if len(value) < 10 or len(value) > 15:
+            raise serializers.ValidationError(
+                "Phone number must be between 10 and 15 digits"
+            )
+
+        return value )
+
+school folder ke andar society folder ke andr ki file signals.py ka code (from django.apps import AppConfig
+
+class SocietyConfig(AppConfig):
+    default_auto_field = 'django.db.models.BigAutoField'
+    name = 'society'
+
+    def ready(self):
+        import society.signals )
+
+school folder ke andar society folder ke andr ki file test.py ka code (from django.test import TestCase
+
+# Create your tests here.
+ )
+
+school folder ke andar society folder ke andr ki file urls.py ka code (from django.urls import path
+from . import views
+
+from .views import (
+    MemberListCreateView,
+    MemberDetailView,
+    FlatListView,
+)
+
+urlpatterns = [
+
+    # ======================
+    # API ROUTES
+    # ======================
+    path('api/login/', views.api_login, name='api_login'),
+
+    path('api/members/', MemberListCreateView.as_view(), name='api_members'),
+    path('api/members/<int:pk>/', MemberDetailView.as_view(), name='api_member_detail'),
+    path('api/flats/', FlatListView.as_view(), name='api_flats'),
+
+    # ======================
+    # WEB ROUTES
+    # ======================
+    path('', views.home, name='home'),
+
+    # AUTH
+    path('login/', views.user_login, name='login'),
+    path('logout/', views.user_logout, name='logout'),
+    path('register/', views.register, name='register'),
+
+    # DASHBOARD
+    path('dashboard/', views.dashboard, name='dashboard'),
+
+    # MEMBERS (WEB)
+    path('members/', views.members_list, name='members_list'),
+    path('members/add/', views.add_member, name='add_member'),
+    path('members/edit/<int:id>/', views.edit_member, name='edit_member'),
+    path('members/delete/<int:id>/', views.delete_member, name='delete_member'),
+
+    # CONTACTS
+    path('contact/', views.contact, name='contact'),
+    path('contacts/', views.contact_list, name='contact_list'),
+    path('contacts/delete/<int:id>/', views.delete_contact, name='delete_contact'),
+] )
+
+school folder ke andar society folder ke andr ki file utils.py ka code (def get_user_role(user):
+    if hasattr(user, 'profile'):
+        return user.profile.role
+    return None )
+
+school folder ke andar society folder ke andr ki file views.py ka code (# ======================================================
+# DJANGO IMPORTS (WEB)
+# ======================================================
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth import authenticate, login, logout
+from django.core.paginator import Paginator
+from django.db.models import Q
+from django.views.decorators.csrf import csrf_exempt
+
+
+# ======================================================
+# DRF IMPORTS (API)
+# ======================================================
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework.response import Response
+from rest_framework import status
+from rest_framework.authtoken.models import Token
+from rest_framework.generics import (
+    ListCreateAPIView,
+    RetrieveUpdateDestroyAPIView
+)
+from rest_framework.filters import SearchFilter, OrderingFilter
+
+# ======================================================
+# LOCAL IMPORTS
+# ======================================================
+from .models import Member, Contact, Flat
+from .forms import MemberForm, ContactForm, RegisterForm
+from .serializers import MemberSerializer, FlatSerializer
+from .decorators import admin_required, treasurer_or_admin_required
+from .permissions import IsAdminTreasureOrReadOnly
+
+
+# ======================================================
+# DASHBOARD (WEB)
+# ======================================================
+@login_required
+def dashboard(request):
+    context = {
+        "total_members": Member.objects.count(),
+        "total_contacts": Contact.objects.count(),
+    }
+    return render(request, "dashboard.html", context)
+
+
+# ======================================================
+# MEMBERS (WEB)
+# ======================================================
+@treasurer_or_admin_required
+def members_list(request):
+    query = request.GET.get("q")
+    members = Member.objects.all().order_by("-id")
+
+    if query:
+        members = members.filter(
+            Q(name__icontains=query) |
+            Q(phone__icontains=query)
+        )
+
+    paginator = Paginator(members, 5)
+    page_obj = paginator.get_page(request.GET.get("page"))
+    return render(request, "members_list.html", {"page_obj": page_obj})
+
+
+@admin_required
+def add_member(request):
+    form = MemberForm(request.POST or None)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Member added successfully ✅")
+        return redirect("members_list")
+    return render(request, "add_member.html", {"form": form})
+
+
+@admin_required
+def edit_member(request, id):
+    member = get_object_or_404(Member, id=id)
+    form = MemberForm(request.POST or None, instance=member)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Member updated successfully ✏️")
+        return redirect("members_list")
+    return render(request, "edit_member.html", {"form": form})
+
+
+@admin_required
+def delete_member(request, id):
+    get_object_or_404(Member, id=id).delete()
+    messages.success(request, "Member deleted successfully 🗑️")
+    return redirect("members_list")
+
+
+# ======================================================
+# CONTACT (WEB)
+# ======================================================
+def contact(request):
+    form = ContactForm(request.POST or None)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Message sent successfully 📩")
+        return redirect("contact")
+    return render(request, "contact.html", {"form": form})
+
+
+@admin_required
+def contact_list(request):
+    contacts = Contact.objects.all().order_by("-created_at")
+    paginator = Paginator(contacts, 5)
+    page_obj = paginator.get_page(request.GET.get("page"))
+    return render(request, "contact_list.html", {"page_obj": page_obj})
+
+
+@admin_required
+def delete_contact(request, id):
+    get_object_or_404(Contact, id=id).delete()
+    messages.success(request, "Contact deleted successfully 🗑️")
+    return redirect("contact_list")
+
+
+# ======================================================
+# AUTH (WEB)
+# ======================================================
+def home(request):
+    return render(request, "home.html")
+
+
+def register(request):
+    form = RegisterForm(request.POST or None)
+    if form.is_valid():
+        user = form.save()
+        login(request, user)
+        messages.success(request, "Account created successfully 🎉")
+        return redirect("dashboard")
+    return render(request, "register.html", {"form": form})
+
+
+def user_login(request):
+    if request.method == "POST":
+        user = authenticate(
+            request,
+            username=request.POST.get("username"),
+            password=request.POST.get("password")
+        )
+        if user:
+            login(request, user)
+            return redirect("dashboard")
+        messages.error(request, "Invalid credentials ❌")
+    return render(request, "login.html")
+
+
+@login_required
+def user_logout(request):
+    logout(request)
+    return redirect("login")
+
+
+# ======================================================
+# API LOGIN (TOKEN)  ✅ FIXED
+# ======================================================
+@csrf_exempt
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def api_login(request):
+    username = request.data.get("username")
+    password = request.data.get("password")
+
+    if not username or not password:
+        return Response(
+            {"error": "Username and password required"},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    user = authenticate(request, username=username, password=password)
+
+    if user is None:
+        return Response(
+            {"error": "Invalid credentials"},
+            status=status.HTTP_401_UNAUTHORIZED
+        )
+
+    token, created = Token.objects.get_or_create(user=user)
+
+    return Response({
+        "token": token.key,
+        "username": user.username,
+        "role": getattr(user, "role", None),
+    }, status=status.HTTP_200_OK)
+
+
+# ======================================================
+# MEMBERS API (LIST + CREATE)
+# ======================================================
+class MemberListCreateView(ListCreateAPIView):
+    queryset = Member.objects.all().order_by("-id")
+    serializer_class = MemberSerializer
+    permission_classes = [IsAdminTreasurerOrReadOnly]
+    filter_backends = [SearchFilter, OrderingFilter]
+    search_fields = ["name", "phone"]
+    ordering_fields = ["id", "name"]
+
+
+# ======================================================
+# MEMBER DETAIL API (GET / PATCH / DELETE)
+# ======================================================
+class MemberDetailView(RetrieveUpdateDestroyAPIView):
+    queryset = Member.objects.all()
+    serializer_class = MemberSerializer
+    permission_classes = [IsAdminTreasurerOrReadOnly]
+
+
+# ======================================================
+# FLATS API
+# ======================================================
+class FlatListView(ListCreateAPIView):
+    queryset = Flat.objects.all()
+    serializer_class = FlatSerializer
+    permission_classes = [IsAuthenticated] )
+
+

@@ -1,0 +1,18 @@
+# Environment variables
+.env
+
+# Django stuff
+db.sqlite3
+__pycache__/
+*.pyc
+
+# Static & media
+staticfiles/
+media/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/

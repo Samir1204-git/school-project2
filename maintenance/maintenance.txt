@@ -1,0 +1,138 @@
+school folder ke andar maintenance folder ke andr ki file admin.py ( from django.contrib import admin
+from .models import Maintenance
+
+
+@admin.register(Maintenance)
+class MaintenanceAdmin(admin.ModelAdmin):
+    list_display = ("flat", "month", "year", "amount", "is_paid")
+    list_filter = ("month", "year", "is_paid")
+    search_fields = ("flat__flat_number",))
+
+school folder ke andar maintenance folder ke andr ki file models.py (from rest_framework.permissions import BasePermission, SAFE_METHODS
+
+
+class IsAdminTreasurerOrReadOnly(BasePermission):
+    """
+    ADMIN      -> Full access
+    TREASURER  -> Create / Update
+    OTHERS     -> Read only
+    """
+
+    def has_permission(self, request, view):
+        user = request.user
+
+        if not user or not user.is_authenticated:
+            return False
+
+        # Admin full access
+        if user.role == "ADMIN":
+            return True
+
+        # Read-only for everyone
+        if request.method in SAFE_METHODS:
+            return True
+
+        # Treasurer create/update
+        if user.role == "TREASURER":
+            return request.method in ["POST", "PUT", "PATCH"]
+
+        return False )
+
+
+school folder ke andar maintenance folder ke andr ki file apps.py ( from django.apps import AppConfig
+
+class maintenanceConfig(AppConfig):
+    default_auto_field = 'django.db.models.BigAutoField'
+    name = 'maintenance')
+
+
+school folder ke andar maintenance folder ke andr ki file serializers.py ( from rest_framework import serializers
+from .models import Maintenance
+
+class MaintenanceSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Maintenance
+        fields = "__all__" )
+
+
+school folder ke andar maintenance folder ke andr ki file services.py (from datetime import date
+from django.db import IntegrityError
+
+from society.models import Flat
+from .models import Maintenance
+from maintenance.models import Maintenance
+
+
+def generate_monthly_maintenance(amount=2000):
+    """
+    Auto-generate maintenance for all flats
+    for current month & year.
+    """
+
+    today = date.today()
+    month = today.month
+    year = today.year
+
+    created_count = 0
+
+    for flat in Flat.objects.all():
+        try:
+            Maintenance.objects.create(
+                flat=flat,
+                amount=amount,
+                month=month,
+                year=year
+            )
+            created_count += 1
+        except IntegrityError:
+            # Already exists (unique_together)
+            continue
+
+    return created_count
+
+def mark_maintenance_paid(maintenance_id):
+    try:
+        maintenance = Maintenance.objects.get(id=maintenance_id)
+        maintenance.is_paid = True
+        maintenance.save()
+        return maintenance
+    except Maintenance.DoesNotExist:
+        return None )
+
+
+school folder ke andar maintenance folder ke andr ki file urls.py (from django.urls import path
+from .views import GenerateMaintenanceAPIView
+
+urlpatterns = [
+    path('generate/', GenerateMaintenanceAPIView.as_view()),
+] )
+
+
+school folder ke andar maintenance folder ke andr ki file views.py (from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework.permissions import IsAdminUser
+from rest_framework import status
+
+from maintenance.services import generate_monthly_maintenance
+
+
+class GenerateMaintenanceAPIView(APIView):
+    """
+    Admin only:
+    Generate monthly maintenance for all flats
+    """
+    permission_classes = [IsAdminUser]
+
+    def post(self, request):
+        created_count = generate_monthly_maintenance()
+
+        return Response(
+            {
+                "message": "Maintenance generated successfully",
+                "new_records": created_count,
+            },
+            status=status.HTTP_201_CREATED
+        ) )
+
+
+

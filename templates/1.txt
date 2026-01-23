@@ -1,0 +1,483 @@
+
+
+about.html niche code
+
+{% extends 'base.html' %}
+
+{% block title %}About{% endblock %}
+
+{% block content %}
+<h1>About Page</h1>
+<p>This is about us page</p>
+{% endblock %}
+
+add_member.html niche code
+
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Add Member</h2>
+
+<form method="POST">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Save</button>
+</form>
+
+{% endblock %}
+
+
+
+base.html niche code
+
+{% if user.is_authenticated %}
+
+<li class="nav-item">
+    <a class="nav-link" href="{% url 'dashboard' %}">Dashboard</a>
+</li>
+
+{% if user.role == "ADMIN" or user.role == "TREASURER" %}
+<li class="nav-item">
+    <a class="nav-link" href="{% url 'members_list' %}">Members</a>
+</li>
+{% endif %}
+
+{% if user.role == "ADMIN" %}
+<li class="nav-item">
+    <a class="nav-link" href="{% url 'contact_list' %}">Contacts</a>
+</li>
+{% endif %}
+
+<li class="nav-item">
+    <a class="nav-link text-warning" href="{% url 'logout' %}">
+        Logout ({{ user.username }})
+    </a>
+</li>
+
+{% endif %}
+
+
+contact.html niche code
+
+{% extends "base.html" %}
+
+{% block title %}Contact{% endblock %}
+
+{% block content %}
+
+<h2>Contact Form</h2>
+
+<form method="POST">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Send</button>
+</form>
+
+{% endblock %}
+
+
+
+
+contact_list.html niche code
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Contact Messages</title>
+</head>
+<body>
+
+<a href="/">Home</a>
+<h2>Contact Messages</h2>
+<form method="get">
+    <input type="text" name="q" placeholder="Search name or email"
+           value="{{ query }}">
+    <button type="submit">Search</button>
+</form>
+
+<br>
+
+<table border="1" cellpadding="8">
+    <tr>
+        <th>Name</th>
+        <th>Email</th>
+        <th>Message</th>
+        <th>Date</th>
+        <th>Action</th>
+    </tr>
+{% for contact in page_obj %}
+<tr>
+    <td>{{ contact.name }}</td>
+    <td>{{ contact.email }}</td>
+    <td>{{ contact.message }}</td>
+    <td>{{ contact.created_at }}</td>
+    <td>
+  {% if user.is_staff %}
+  <a href="{% url 'delete_contact' contact.id %}"
+     onclick="return confirm('Delete this message?')">
+     Delete
+  </a>
+{% endif %}
+</td>
+</tr>
+{% empty %}
+<tr>
+    <td colspan="5">No messages found</td>
+</tr>
+{% endfor %}
+
+</table>
+<br>
+
+ <div>
+    {% if page_obj.has_previous %}
+        <a href="?page={{ page_obj.previous_page_number }}">Previous</a>
+    {% endif %}
+
+    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+
+    {% if page_obj.has_next %}
+        <a href="?page={{ page_obj.next_page_number }}">Next</a>
+    {% endif %}
+</div>
+
+</body>
+</html>
+
+
+
+dashboard.html niche code
+
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">Dashboard</h2>
+
+{# ================= ADMIN ================= #}
+{% if user.groups.filter(name="ADMIN").exists %}
+<div class="row">
+    <div class="col-md-4">
+        <div class="card text-bg-primary mb-3">
+            <div class="card-body">
+                <h5>Total Members</h5>
+                <h2>{{ total_members }}</h2>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card text-bg-success mb-3">
+            <div class="card-body">
+                <h5>Total Flats</h5>
+                <h2>{{ total_flats }}</h2>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card text-bg-warning mb-3">
+            <div class="card-body">
+                <h5>Total Payments</h5>
+                <h2>{{ total_payments }}</h2>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{# ================= TREASURER ================= #}
+{% if user.groups.filter(name="TREASURER").exists %}
+<div class="row">
+    <div class="col-md-6">
+        <div class="card text-bg-primary mb-3">
+            <div class="card-body">
+                <h5>Total Members</h5>
+                <h2>{{ total_members }}</h2>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card text-bg-warning mb-3">
+            <div class="card-body">
+                <h5>Total Payments</h5>
+                <h2>{{ total_payments }}</h2>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{# ================= RESIDENT ================= #}
+{% if user.groups.filter(name="RESIDENT").exists %}
+<div class="alert alert-info">
+    👋 Welcome <b>{{ user.username }}</b><br>
+    You can view your personal information and updates here.
+</div>
+{% endif %}
+
+{% endblock %}
+
+
+
+edit_member.html niche code
+
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Edit Member</h2>
+
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Update</button>
+</form>
+
+{% endblock %}
+
+form.html niche code
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Name Form</title>
+</head>
+<body>
+    <h2>Enter Your Name</h2>
+
+    <form method="post">
+        {% csrf_token %}
+        <input type="text" name="name" placeholder="Your name">
+        <br><br>
+        <button type="submit">Submit</button>
+    </form>
+
+    {% if name %}
+        <h3>Hello {{ name }}</h3>
+    {% endif %}
+</body>
+</html>
+
+home.html niche code
+ 
+{% extends "base.html" %}
+
+{% block title %}Home{% endblock %}
+
+{% block content %}
+<h1>Welcome to My Website</h1>
+<p>This is home page</p>
+{% endblock %}
+
+login.html niche cod
+
+<form method="POST">
+    {% csrf_token %}
+
+    <input type="text" name="username" placeholder="Username" required>
+    <input type="password" name="password" placeholder="Password" required>
+
+    <button type="submit">Login</button>
+</form>
+
+member.html niche code
+
+{% extends "base.html" %}
+
+{% block title %}Add Member{% endblock %}
+
+{% block content %}
+<h2>Add New Member</h2>
+
+<form method="post">
+  {% csrf_token %}
+
+  <p>
+    Name:<br>
+    <input type="text" name="name" required>
+  </p>
+
+  <p>
+    Phone:<br>
+    <input type="text" name="phone" required>
+  </p>
+
+  <p>
+    Flat:<br>
+    <select name="flat" required>
+      {% for flat in flats %}
+        <option value="{{ flat.id }}">
+          {{ flat.number }} - Block {{ flat.block }}
+        </option>
+      {% endfor %}
+    </select>
+  </p>
+
+  <button type="submit">Save Member</button>
+</form>
+
+{% endblock %}
+
+
+
+member_form.html niche cod
+
+<h2>Member Form</h2>
+
+<form method="post">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <button type="submit">Save</button>
+</form>
+
+<a href="{% url 'members_list' %}">Back</a>
+
+
+members_list.html niche code
+
+{% extends "base.html" %}
+
+{% block title %}
+Members List
+{% endblock %}
+
+{% block content %}
+
+<h2 class="mb-3">Society Members</h2>
+{% if user.is_staff %}
+<a href="{% url 'add_member' %}" class="btn btn-success mb-3">
+    + Add Member
+</a>
+{% endif %}
+<form method="get" class="mb-3">
+    <input type="text"
+           name="q"
+           placeholder="Search member..."
+           value="{{ request.GET.q }}"
+           class="form-control w-25 d-inline">
+    <button type="submit" class="btn btn-primary ms-2">Search</button>
+</form>
+
+<table class="table table-bordered table-striped">
+    <thead class="table-dark">
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Phone</th>
+            <th>Flat</th>
+            <th>Block</th>
+            <th>Action</th>
+        </tr>
+    </thead>
+
+    <tbody>
+{% for member in page_obj %}
+<tr>
+  <td>{{ member.id }}</td>
+  <td>{{ member.name }}</td>
+  <td>{{ member.phone }}</td>
+  <td>{{ member.flat.number }}</td>
+  <td>{{ member.flat.block }}</td>
+
+<td>
+  {% if user.profile.role == "admin" %}
+    <a href="{% url 'edit_member' member.id %}"
+       class="btn btn-warning btn-sm">Edit</a>
+
+    <a href="{% url 'delete_member' member.id %}"
+       class="btn btn-danger btn-sm"
+       onclick="return confirm('Delete this member?')">
+       Delete
+    </a>
+  {% else %}
+    <span class="text-muted">No Action</span>
+  {% endif %}
+</td>
+</tr>
+
+{% empty %}
+<tr>
+  <td colspan="6" class="text-center">No Members Found</td>
+</tr>
+
+{% endfor %}
+</tbody>
+</table>
+
+<!-- PAGINATION -->
+<nav>
+    <ul class="pagination">
+
+        {% if page_obj.has_previous %}
+            <li class="page-item">
+                <a class="page-link"
+                   href="?page={{ page_obj.previous_page_number }}&q={{ request.GET.q }}">
+                   Previous
+                </a>
+            </li>
+        {% endif %}
+
+        <li class="page-item disabled">
+            <span class="page-link">
+                Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+            </span>
+        </li>
+
+        {% if page_obj.has_next %}
+            <li class="page-item">
+                <a class="page-link"
+                   href="?page={{ page_obj.next_page_number }}&q={{ request.GET.q }}">
+                   Next
+                </a>
+            </li>
+        {% endif %}
+
+    </ul>
+</nav>
+
+{% endblock %}
+
+
+register.html niche code
+
+{% extends "base.html" %}
+{% block content %}
+
+<h2>Register</h2>
+
+<form method="post" class="card p-4 shadow">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <button type="submit" class="btn btn-success">Register</button>
+</form>
+
+<p class="mt-3">
+  Already have account?
+  <a href="{% url 'login' %}">Login</a>
+</p>
+
+{% endblock %}
+
+
+
+success.html niche code
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Success</title>
+</head>
+<body>
+    <h2>Thank You 🙏</h2>
+    <p>Your message has been sent successfully.</p>
+
+    <a href="/contact/">Go Back</a>
+</body>
+</html>
+
+
+
+user_profile.html niche code
+
+'society.context_processors.user_profile',

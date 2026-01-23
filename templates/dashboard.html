@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<h2 class="mb-4 fw-bold">Dashboard</h2>
+
+{% if user.role == "ADMIN" %}
+<div class="row">
+  <div class="col-md-4">
+    <div class="card shadow text-bg-primary mb-3">
+      <div class="card-body">
+        <h5>Total Members</h5>
+        <h2>{{ total_members }}</h2>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-4">
+    <div class="card shadow text-bg-success mb-3">
+      <div class="card-body">
+        <h5>Total Flats</h5>
+        <h2>{{ total_flats }}</h2>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-4">
+    <div class="card shadow text-bg-warning mb-3">
+      <div class="card-body">
+        <h5>Total Payments</h5>
+        <h2>{{ total_payments }}</h2>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% elif user.role == "TREASURER" %}
+<div class="row">
+  <div class="col-md-6">
+    <div class="card shadow text-bg-primary mb-3">
+      <div class="card-body">
+        <h5>Total Members</h5>
+        <h2>{{ total_members }}</h2>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-6">
+    <div class="card shadow text-bg-warning mb-3">
+      <div class="card-body">
+        <h5>Total Payments</h5>
+        <h2>{{ total_payments }}</h2>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% else %}
+<div class="alert alert-info">
+  👋 Welcome <b>{{ user.username }}</b><br>
+  You can view your personal details and updates here.
+</div>
+{% endif %}
+{% endblock %}

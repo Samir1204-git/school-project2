@@ -1,0 +1,9 @@
+<h2>Member Form</h2>
+
+<form method="post">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <button type="submit">Save</button>
+</form>
+
+<a href="{% url 'members_list' %}">Back</a>
