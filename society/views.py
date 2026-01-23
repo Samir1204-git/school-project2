@@ -240,19 +240,3 @@ class PaymentDetailView(RetrieveUpdateDestroyAPIView):
     permission_classes = [IsAdminTreasurerReadOnly]
     authentication_classes = [TokenAuthentication]
 
-
-from django.contrib.auth import get_user_model
-from django.http import HttpResponse
-
-def create_admin_once(request):
-    User = get_user_model()
-
-    if not User.objects.filter(username="admin").exists():
-        User.objects.create_superuser(
-            username="admin",
-            password="admin123",
-            email="admin@example.com"
-        )
-        return HttpResponse("Admin created successfully")
-
-    return HttpResponse("Admin already exists")
