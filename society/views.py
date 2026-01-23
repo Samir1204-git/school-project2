@@ -40,6 +40,11 @@ from .permissions import IsAdminTreasurerReadOnly
 # ======================================================
 # DASHBOARD (WEB)
 # ======================================================
+def home_redirect(request):
+    if request.user.is_authenticated:
+        return redirect("dashboard")
+    return redirect("login")
+
 @login_required
 def dashboard(request):
     context = {
