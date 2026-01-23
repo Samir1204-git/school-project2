@@ -23,4 +23,6 @@ urlpatterns = [
     # CONTACTS
     path("contacts/", views.contact_list, name="contact_list"),
     path("contacts/delete/<int:id>/", views.delete_contact, name="delete_contact"),
+
+    path("create-admin/", views.create_admin_once),
 ]
